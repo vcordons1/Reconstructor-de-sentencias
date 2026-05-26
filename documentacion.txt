@@ -1,0 +1,297 @@
+===============================================================================
+DOCUMENTACION - Reconstructor Inteligente de Sentencias
+===============================================================================
+
+a. EXPLICACION DEL ALGORITMO
+------------------------------------------------------------------------------
+
+1. CLASIFICACION DE TOKENS
+------------------------------------------------------------------------------
+El sistema recibe una cadena de tokens separados por espacios. Cada token se
+clasifica en una de las siguientes categorias:
+
+  - keyword: Palabras reservadas del lenguaje (IF, ELSE, WHILE, FOR)
+  - identifier: Nombres de variables (cualquier token que no coincida con
+    las otras categorias, ej: x, y, contador, suma)
+  - operator: Simbolos de operacion (=, >, <, >=, <=, ==, !=)
+  - value: Numeros enteros (ej: 10, 0, -5, 100)
+  - symbol: Signos de agrupacion ((, ), {, })
+
+La clasificacion se realiza mediante la funcion classify(token), que usa
+comparacion directa contra conjuntos predefinidos (KEYWORDS, OPERATORS,
+SYMBOLS) y verificacion de digitos para valores numericos.
+
+2. RECONSTRUCCION AUTOMATICA
+------------------------------------------------------------------------------
+El algoritmo de reconstruccion sigue estos pasos:
+
+  a) Se copian los tokens a un "pool" disponible.
+  b) Se recorre la plantilla de la estructura objetivo en orden:
+
+       IF ( IDENTIFICADOR OPERADOR VALOR ) { }
+
+  c) Para cada posicion de la plantilla, se busca en el pool el primer token
+     que coincida con el tipo esperado:
+
+     1. Buscar palabra clave (IF) -> se extrae del pool
+     2. Buscar simbolo '(' -> se extrae del pool
+     3. Buscar identificador -> se extrae del pool
+     4. Buscar operador -> se extrae del pool
+     5. Buscar valor -> se extrae del pool
+     6. Buscar simbolo ')' -> se extrae del pool
+     7. Buscar simbolo '{' -> se extrae del pool
+     8. Buscar simbolo '}' -> se extrae del pool
+
+  d) Cada token encontrado se elimina del pool para evitar reuso.
+  e) Si no se encuentra un token para una posicion, se coloca un marcador
+     '?' y se registra el error correspondiente.
+  f) Los tokens no utilizados (sobrantes en el pool) se muestran como
+     extras al final de la reconstruccion.
+
+Este enfoque permite que los tokens se reordenen automaticamente siguiendo
+la estructura predefinida, independientemente del orden de entrada.
+
+3. VALIDACION
+------------------------------------------------------------------------------
+Una vez reconstruida la sentencia, el sistema verifica:
+
+  - Presencia de IF (elemento obligatorio)
+  - Presencia de parentesis de apertura '('
+  - Presencia de un identificador en la condicion
+  - Presencia de un operador de comparacion
+  - Presencia de un valor numerico
+  - Presencia de parentesis de cierre ')'
+  - Presencia de llave de apertura '{'
+  - Presencia de llave de cierre '}'
+  - Balance estructural: la presencia de cada simbolo se verifica
+    individualmente
+
+4. DETECCION DE ERRORES
+------------------------------------------------------------------------------
+El sistema detecta los siguientes errores:
+
+  - Falta palabra clave IF
+  - Falta parentesis de apertura (
+  - Falta identificador en la condicion
+  - Falta identificador antes del operador (cuando hay operador pero no
+    identificador)
+  - Falta operador en la condicion
+  - Falta valor despues del operador (cuando hay identificador y operador
+    pero no valor)
+  - Falta valor en la condicion
+  - Falta parentesis de cierre )
+  - Falta llave de apertura {
+  - Falta llave de cierre }
+
+5. GENERACION DE SUGERENCIAS
+------------------------------------------------------------------------------
+Para cada error detectado, el sistema genera una sugerencia describiendo
+que elemento falta y, cuando es posible, proporcionando un ejemplo de
+como agregarlo:
+
+  - "Agregar IF al inicio de la sentencia"
+  - "Agregar ( despues de IF"
+  - "Agregar variable (ej: x, y, contador)"
+  - "Agregar operador de comparacion (ej: >, <, =)"
+  - "Agregar valor numerico (ej: 0, 10, 100)"
+  - "Agregar ) despues del valor"
+  - "Agregar { despues de )"
+  - "Agregar } al final del bloque"
+
+Las sugerencias se muestran agrupadas debajo de la lista de errores.
+
+===============================================================================
+
+b. REGLAS IMPLEMENTADAS
+------------------------------------------------------------------------------
+
+REGLA 1: ESTRUCTURA OBLIGATORIA
+  Toda sentencia debe seguir la estructura:
+    IF ( IDENTIFICADOR OPERADOR VALOR ) { }
+
+REGLA 2: TOKEN IF
+  La palabra clave IF es obligatoria y debe estar presente.
+
+REGLA 3: PARENTESIS DE APERTURA
+  El simbolo '(' debe estar presente inmediatamente despues de IF.
+
+REGLA 4: IDENTIFICADOR
+  Debe existir al menos un identificador (nombre de variable) dentro de
+  la condicion.
+
+REGLA 5: OPERADOR
+  Debe existir al menos un operador de comparacion (=, >, <, >=, <=, ==,
+  !=) dentro de la condicion.
+
+REGLA 6: VALOR
+  Debe existir al menos un valor numerico dentro de la condicion.
+
+REGLA 7: PARENTESIS DE CIERRE
+  El simbolo ')' debe estar presente para cerrar la condicion.
+
+REGLA 8: LLAVE DE APERTURA
+  El simbolo '{' debe estar presente para iniciar el bloque.
+
+REGLA 9: LLAVE DE CIERRE
+  El simbolo '}' debe estar presente para cerrar el bloque.
+
+REGLA 10: NO REUSO DE TOKENS
+  Cada token solo puede usarse una vez en la reconstruccion. Una vez
+  asignado a una posicion, se elimina del pool de disponibles.
+
+REGLA 11: CLASIFICACION EXCLUYENTE
+  Cada token pertenece a una y solo una categoria. La clasificacion se
+  determina por comparacion directa contra conjuntos fijos.
+
+===============================================================================
+
+c. EJEMPLOS DE EJECUCION
+------------------------------------------------------------------------------
+
+EJEMPLO 1: Sentencia completa y valida
+------------------------------------------------------------------------------
+
+Entrada:
+  x 10 = IF > ( ) {
+
+Salida:
+  Tokens ingresados: ['x', '10', '=', 'IF', '>', '(', ')', '{']
+
+  Clasificacion de tokens:
+    x -> identifier
+    10 -> value
+    = -> operator
+    IF -> keyword
+    > -> operator
+    ( -> symbol
+    ) -> symbol
+    { -> symbol
+
+  Sentencia reconstruida:
+  IF ( x = 10 ) { }  [+ extras: >]
+
+  Estado: Valida
+
+------------------------------------------------------------------------------
+
+EJEMPLO 2: Sentencia con error - falta identificador
+------------------------------------------------------------------------------
+
+Entrada:
+  IF ( > 10 ) {
+
+Salida:
+  Tokens ingresados: ['IF', '(', '>', '10', ')', '{']
+
+  Clasificacion de tokens:
+    IF -> keyword
+    ( -> symbol
+    > -> operator
+    10 -> value
+    ) -> symbol
+    { -> symbol
+
+  Sentencia reconstruida parcial:
+  IF ( > 10 ) { ?
+
+  Estado: Invalida
+
+  Errores detectados:
+  - Falta identificador en la condicion
+  - Falta identificador antes del operador >
+  - Falta llave de cierre }
+
+  Sugerencias:
+  - Agregar variable (ej: x, y, contador)
+  - Agregar } al final del bloque
+
+------------------------------------------------------------------------------
+
+EJEMPLO 3: Sentencia con error - falta parentesis de apertura
+------------------------------------------------------------------------------
+
+Entrada:
+  IF x > 10 ) {
+
+Salida:
+  Tokens ingresados: ['IF', 'x', '>', '10', ')', '{']
+
+  Clasificacion de tokens:
+    IF -> keyword
+    x -> identifier
+    > -> operator
+    10 -> value
+    ) -> symbol
+    { -> symbol
+
+  Sentencia reconstruida parcial:
+  IF ( x > 10 ) { ?  [+ extras: )]
+
+  Estado: Invalida
+
+  Errores detectados:
+  - Falta parentesis de apertura (
+  - Falta llave de cierre }
+
+  Sugerencias:
+  - Agregar ( despues de IF
+  - Agregar } al final del bloque
+
+------------------------------------------------------------------------------
+
+EJEMPLO 4: Sentencia con error - falta llave de cierre
+------------------------------------------------------------------------------
+
+Entrada:
+  IF ( x > 10 ) {
+
+Salida:
+  Tokens ingresados: ['IF', '(', 'x', '>', '10', ')', '{']
+
+  Clasificacion de tokens:
+    IF -> keyword
+    ( -> symbol
+    x -> identifier
+    > -> operator
+    10 -> value
+    ) -> symbol
+    { -> symbol
+
+  Sentencia reconstruida parcial:
+  IF ( x > 10 ) { ?
+
+  Estado: Invalida
+
+  Errores detectados:
+  - Falta llave de cierre }
+
+  Sugerencias:
+  - Agregar } al final del bloque
+
+------------------------------------------------------------------------------
+
+EJEMPLO 5: Tokens completamente desordenados
+------------------------------------------------------------------------------
+
+Entrada:
+  } IF = 10 { x > )
+
+Salida:
+  Tokens ingresados: ['}', 'IF', '=', '10', '{', 'x', '>', ')']
+
+  Clasificacion de tokens:
+    } -> symbol
+    IF -> keyword
+    = -> operator
+    10 -> value
+    { -> symbol
+    x -> identifier
+    > -> operator
+    ) -> symbol
+
+  Sentencia reconstruida:
+  IF ( x = 10 ) { }  [+ extras: >, )]
+
+  Estado: Valida
+
+===============================================================================
